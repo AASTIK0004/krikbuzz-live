@@ -1,122 +1,223 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import Auth from "./components/Auth";
+import Predictions from "./components/Predictions";
+import FanChat from "./components/FanChat";
+import AskMatch from "./components/AskMatch";
+import "./App.css";
+
+const API_URL = "http://localhost:5000";
+const WS_URL = "ws://localhost:5000/ws?matchId=demo&since=0";
 
 function App() {
-  const [count, setCount] = useState(0)
+    const [match, setMatch] = useState(null);
+    const [balls, setBalls] = useState([]);
+    const [user, setUser] = useState(null);
+    const [connected, setConnected] = useState(false);
+    const [error, setError] = useState("");
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    // Fetch the current match
+    useEffect(() => {
+        const fetchMatch = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/matches/demo`
+                );
 
-      <div className="ticks"></div>
+                if (!response.ok) {
+                    throw new Error("Unable to load match");
+                }
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+                const data = await response.json();
+                setMatch(data.match || data);
+            } catch (err) {
+                setError(err.message);
+            }
+        };
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        fetchMatch();
+    }, []);
+
+    // Restore the logged-in user
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+
+        if (!token) return;
+
+        const fetchUser = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/auth/me`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    }
+                );
+
+                if (!response.ok) {
+                    localStorage.removeItem("token");
+                    return;
+                }
+
+                const data = await response.json();
+                setUser(data.user || data);
+            } catch (err) {
+                console.error("Auth error:", err);
+            }
+        };
+
+        fetchUser();
+    }, []);
+
+    // Connect to the live match WebSocket
+    useEffect(() => {
+        const socket = new WebSocket(WS_URL);
+
+        socket.onopen = () => {
+            setConnected(true);
+        };
+
+        socket.onclose = () => {
+            setConnected(false);
+        };
+
+        socket.onerror = (err) => {
+            console.error("WebSocket error:", err);
+        };
+
+        socket.onmessage = (event) => {
+            try {
+                const message = JSON.parse(event.data);
+
+                if (message.type === "ball") {
+                    const ball = message.ball || message.data;
+
+                    if (ball) {
+                        setBalls((previous) => {
+                            const exists = previous.some(
+                                (item) => item.seq === ball.seq
+                            );
+
+                            if (exists) return previous;
+
+                            return [ball, ...previous].slice(0, 50);
+                        });
+                    }
+
+                    if (message.match) {
+                        setMatch(message.match);
+                    }
+                }
+
+                if (message.type === "commentary_update") {
+                    setBalls((previous) =>
+                        previous.map((ball) =>
+                            ball.seq === message.seq
+                                ? {
+                                    ...ball,
+                                    commentary: message.commentary,
+                                }
+                                : ball
+                        )
+                    );
+                }
+            } catch (err) {
+                console.error("Message error:", err);
+            }
+        };
+
+        return () => {
+            socket.close();
+        };
+    }, []);
+
+    const logout = () => {
+        localStorage.removeItem("token");
+        setUser(null);
+    };
+
+    const overs = match
+        ? `${Math.floor((match.legalBalls || 0) / 6)}.${(match.legalBalls || 0) % 6}`
+        : "0.0";
+
+    return (
+        <div className="app">
+            <header className="navbar">
+                <h1>Krikbuzz Live</h1>
+
+                <span className="connection-status">
+                    {connected ? "🟢 Live" : "🔴 Connecting"}
+                </span>
+            </header>
+
+            <main className="main-content">
+                {error && <p>{error}</p>}
+
+                {match && (
+                    <section className="scoreboard">
+                        <h2>
+                            {match.teamA} vs {match.teamB}
+                        </h2>
+
+                        <p>Batting: {match.battingTeam}</p>
+
+                        <h1>
+                            {match.runs}/{match.wickets}
+                        </h1>
+
+                        <p>Overs: {overs}</p>
+                        <p>Innings: {match.innings}</p>
+                        <p>Status: {match.status}</p>
+                    </section>
+                )}
+
+                <section className="ball-feed">
+                    <h2>Live Ball Feed</h2>
+
+                    {balls.length === 0 ? (
+                        <p>Waiting for deliveries...</p>
+                    ) : (
+                        balls.slice(0, 10).map((ball) => (
+                            <div
+                                className="ball-item"
+                                key={ball.seq}
+                            >
+                                <strong>
+                                    {ball.over}.{ball.ball}
+                                </strong>
+
+                                <p>
+                                    {ball.commentary ||
+                                        `${ball.runs ?? 0} runs`}
+                                </p>
+                            </div>
+                        ))
+                    )}
+                </section>
+
+                {/* Ask the Match — available to all visitors */}
+                <AskMatch />
+
+                {user ? (
+                    <>
+                        <section className="user-info">
+                            <h3>Welcome, {user.name}</h3>
+
+                            <button onClick={logout}>
+                                Logout
+                            </button>
+                        </section>
+
+                        <Predictions user={user} match={match} />
+
+                        <FanChat user={user} />
+                    </>
+                ) : (
+                    <Auth onLogin={setUser} />
+                )}
+            </main>
+        </div>
+    );
 }
 
-export default App
+export default App;
