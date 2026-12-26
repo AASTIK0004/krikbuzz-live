@@ -1,6 +1,10 @@
 import { useState } from "react";
 import "./AskMatch.css";
 
+const API_URL = (
+    import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+
 function AskMatch() {
     const [question, setQuestion] = useState("");
     const [answer, setAnswer] = useState("");
@@ -18,7 +22,7 @@ function AskMatch() {
 
         try {
             const response = await fetch(
-                "http://localhost:5000/api/ask/demo",
+                `${API_URL}/api/ask/demo`,
                 {
                     method: "POST",
                     headers: {
@@ -80,11 +84,11 @@ function AskMatch() {
             {answer && (
                 <div className="ask-answer">
                     <h3>AI Answer</h3>
-                   <p>
-    {answer
-        .replace(/\*\*/g, "")
-        .replace(/^\s*\*\s+/gm, "• ")}
-</p>
+                    <p>
+                        {answer
+                            .replace(/\*\*/g, "")
+                            .replace(/^\s*\*\s+/gm, "• ")}
+                    </p>
                 </div>
             )}
         </section>

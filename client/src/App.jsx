@@ -5,8 +5,8 @@ import FanChat from "./components/FanChat";
 import AskMatch from "./components/AskMatch";
 import "./App.css";
 
-const API_URL = "http://localhost:5000";
-const WS_URL = "ws://localhost:5000/ws?matchId=demo&since=0";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const WS_URL = `${API_URL.replace(/^http/, "ws")}/ws?matchId=demo&since=0`;
 
 function App() {
     const [match, setMatch] = useState(null);
@@ -114,9 +114,9 @@ function App() {
                         previous.map((ball) =>
                             ball.seq === message.seq
                                 ? {
-                                    ...ball,
-                                    commentary: message.commentary,
-                                }
+                                      ...ball,
+                                      commentary: message.commentary,
+                                  }
                                 : ball
                         )
                     );
@@ -144,7 +144,6 @@ function App() {
         <div className="app">
             <header className="navbar">
                 <h1>Krikbuzz Live</h1>
-
                 <span className="connection-status">
                     {connected ? "🟢 Live" : "🔴 Connecting"}
                 </span>
@@ -185,7 +184,6 @@ function App() {
                                 <strong>
                                     {ball.over}.{ball.ball}
                                 </strong>
-
                                 <p>
                                     {ball.commentary ||
                                         `${ball.runs ?? 0} runs`}
@@ -202,14 +200,12 @@ function App() {
                     <>
                         <section className="user-info">
                             <h3>Welcome, {user.name}</h3>
-
                             <button onClick={logout}>
                                 Logout
                             </button>
                         </section>
 
                         <Predictions user={user} match={match} />
-
                         <FanChat user={user} />
                     </>
                 ) : (

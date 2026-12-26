@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 
-const API = "http://localhost:5000";
+const API = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+
+const WS_URL = `${API.replace(/^http/, "ws")}/ws?matchId=demo&since=0`;
 
 export default function FanChat() {
   const [chats, setChats] = useState([]);
@@ -36,6 +40,7 @@ export default function FanChat() {
           setChats((prev) => {
             const history = data.chats || [];
             const ids = new Set(history.map((chat) => chat._id));
+
             return [
               ...history,
               ...prev.filter((chat) => !ids.has(chat._id)),
@@ -47,9 +52,7 @@ export default function FanChat() {
       }
     }
 
-    const socket = new WebSocket(
-      "ws://localhost:5000/ws?matchId=demo&since=0"
-    );
+    const socket = new WebSocket(WS_URL);
 
     socket.onopen = loadChats;
 

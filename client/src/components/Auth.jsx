@@ -1,59 +1,66 @@
 import { useState } from "react";
 
-export default function Auth({ onLogin }) {
+const API = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+
+function Auth({ onLogin }) {
   const [isLogin, setIsLogin] = useState(true);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e) {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-
-    const endpoint = isLogin ? "login" : "signup";
-
-    const body = isLogin
-      ? { email, password }
-      : { name, email, password };
+    setLoading(true);
 
     try {
-      const res = await fetch(
-        `http://localhost:5000/api/auth/${endpoint}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        }
-      );
+      const endpoint = isLogin ? "login" : "signup";
 
-      const data = await res.json();
+      const body = isLogin
+        ? { email, password }
+        : { name, email, password };
 
-      if (!res.ok) {
+      const response = await fetch(`${API}/api/auth/${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
         throw new Error(data.message || "Authentication failed");
       }
 
-      if (data.token) {
-        localStorage.setItem("token", data.token);
-        onLogin(data.user);
-      } else if (!isLogin) {
-        setIsLogin(true);
-        setError("Signup successful. Please log in.");
-      }
+      localStorage.setItem("token", data.token);
+      onLogin(data.user);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Something went wrong");
+    } finally {
+      setLoading(false);
     }
-  }
+  };
+
+  const toggleMode = () => {
+    setIsLogin(!isLogin);
+    setError("");
+    setPassword("");
+  };
 
   return (
-    <section className="auth-card">
+    <div className="auth-card">
       <h2>{isLogin ? "Login" : "Create Account"}</h2>
 
       <form onSubmit={handleSubmit}>
         {!isLogin && (
           <input
+            type="text"
             placeholder="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -77,22 +84,21 @@ export default function Auth({ onLogin }) {
           required
         />
 
-        <button type="submit">
-          {isLogin ? "Login" : "Signup"}
+        {error && <p className="error">{error}</p>}
+
+        <button type="submit" disabled={loading}>
+          {loading ? "Please wait..." : isLogin ? "Login" : "Sign Up"}
         </button>
       </form>
 
-      {error && <p>{error}</p>}
-
-      <button
-        type="button"
-        onClick={() => {
-          setIsLogin(!isLogin);
-          setError("");
-        }}
-      >
-        {isLogin ? "Create an account" : "Already registered? Login"}
-      </button>
-    </section>
+      <p>
+        {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
+        <button type="button" onClick={toggleMode}>
+          {isLogin ? "Sign Up" : "Login"}
+        </button>
+      </p>
+    </div>
   );
 }
+
+export default Auth;
