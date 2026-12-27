@@ -1,10 +1,11 @@
+require("dotenv").config();
+
 const http = require("http");
-const { initWebSocket } = require("./services/websocket");
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-require("dotenv").config();
 
+const { initWebSocket } = require("./services/websocket");
 const authRoutes = require("./routes/auth");
 const matchRoutes = require("./routes/match");
 const predictionRoutes = require("./routes/predictions");
@@ -16,42 +17,40 @@ const startSimulator = require("./services/simulator");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
+const allowedOrigins = [
+    "http://localhost:5173",
+    process.env.FRONTEND_URL
+].filter(Boolean);
+
 app.use(cors({
-    origin: "http://localhost:5173"
+    origin: allowedOrigins
 }));
 
 app.use(express.json());
 
-// Health check
 app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
 });
 
-// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/predictions", predictionRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/ask", askRoutes);
 
-// Connect to MongoDB and start the server
 mongoose.connect(process.env.MONGODB_URI)
     .then(async () => {
         console.log("MongoDB connected successfully");
 
         await initializeDemoMatch();
+
         const server = http.createServer(app);
+        initWebSocket(server);
 
-initWebSocket(server);
-
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-
-    startSimulator();
-});
-
-
+        server.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+            startSimulator();
+        });
     })
     .catch((error) => {
         console.error("Startup error:", error.message);
